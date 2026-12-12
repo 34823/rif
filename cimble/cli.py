@@ -1,4 +1,4 @@
-"""cimble CLI: `init`/`create-memory` and `check`/`check-memory`."""
+"""Cimble's scaffolding, audit and explicit memory split CLI."""
 from __future__ import annotations
 
 import argparse
@@ -18,6 +18,7 @@ from .check import (
 from .config import InstructionCharsError, resolve_config
 from .init import init as init_project
 from .init import init_index, init_topic
+from .split import add_parser as add_split_parser
 
 
 def _add_init_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -173,6 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     _add_init_parser(subparsers)
     _add_check_parser(subparsers)
+    add_split_parser(subparsers)
     return parser
 
 

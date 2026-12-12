@@ -37,11 +37,10 @@ carved out of `CLAUDE.md` directly — the type is "carved-out topic file," full
 35-line sections is a file worth revisiting even though the per-section rule never tripped.
 `cimble audit` flags this independently of the per-section check.
 
-**Splitting content is manual; scaffolding the shape isn't.** `cimble init` writes the starting
-`CLAUDE.md`. `cimble init --topic <slug>` writes `memory/<slug>.md` with a correctly formatted
-backlink (to `memory/index.md` if one exists, otherwise to `CLAUDE.md`). `cimble init --index`
-writes `memory/index.md`, backlinked to `CLAUDE.md`. None of these decide *what* content moves —
-that's a per-project judgment call cimble deliberately leaves to you, the same way it always has.
+**Choosing what to split is a project judgment.** `cimble init` scaffolds the file and
+backlink structure without moving text. [cimble split](split.md) moves a chosen section with
+preview, backup and guarded rollback. Scheduled use means opting in a caller-selected note and
+marking its history explicitly, not asking the tool to guess what content should move.
 
 ## Backlinks
 

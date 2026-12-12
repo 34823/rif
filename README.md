@@ -115,8 +115,9 @@ plus a `memory/` tree. Both are the same rule at different points.
 
 `cimble init` scaffolds a starting `CLAUDE.md`. `cimble init --index` and `cimble init --topic
 <slug>` scaffold the *shape* of a split — file, path, and a correctly formatted backlink — once
-you've decided to make one. Deciding *what* content moves where stays a per-project judgment
-call cimble doesn't automate.
+you've decided to make one. [cimble split](docs/split.md) previews and moves an explicitly
+selected section with a backup and guarded rollback. Scheduled use is opt-in for marked history
+in a caller-selected note; Cimble does not decide which project rules belong in memory.
 
 ## Backlinks
 

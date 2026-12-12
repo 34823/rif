@@ -57,8 +57,11 @@ def resolve_config(
     cli_file_threshold: int | None = None,
     cli_section_threshold: int | None = None,
     cli_strict: bool | None = None,
+    *,
+    toml_data: dict | None = None,
 ) -> Config:
-    toml_data = _load_toml(Path(root) / "cimble.toml")
+    if toml_data is None:
+        toml_data = _load_toml(Path(root) / "cimble.toml")
 
     if cli_file_threshold is not None:
         file_threshold = cli_file_threshold

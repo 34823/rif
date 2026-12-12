@@ -7,7 +7,7 @@ Claude Code. The methodology lives in `docs/methodology.md` and `README.md` — 
 
 ```bash
 cimble init <project>                        # starter CLAUDE.md
-cimble init <project> --topic <slug>         # carve a section out into memory/<slug>.md
+cimble init <project> --topic <slug>          # scaffold memory/<slug>.md (does not move any text)
 cimble init <project> --index                # carve the topic index out into memory/index.md
 cimble audit <project>                       # everything: thresholds, backlinks, wikilinks, missing links,
                                              #   orphans, stale files, duplicated lines (markdown, read-only)
@@ -17,7 +17,9 @@ cimble audit <project> --brief               # old short output (+ --format json
 # `check` / `check-memory` are aliases of `audit`.
 ```
 
-Tests: `pytest` from the root (`tests/`, covers `check`, `init`, wikilinks).
+See [Splitting a memory section](split.md) for the `cimble split` CLI and safe recovery.
+
+Tests: `python -m pytest` from the root (`tests/`, including the split CLI cycle).
 
 ## Layout
 
