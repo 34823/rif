@@ -14,13 +14,18 @@ DEFAULT_FILE_THRESHOLD = 120
 DEFAULT_SECTION_THRESHOLD = 40
 
 
+class InstructionCharsError(ValueError):
+    pass
+
+
 @dataclass
 class Config:
     file_threshold: int = DEFAULT_FILE_THRESHOLD
     section_threshold: int = DEFAULT_SECTION_THRESHOLD
     strict: bool = False
-    claude_md_threshold: int | None = None  # overrides file_threshold for CLAUDE.md only
+    claude_md_threshold: int | None = None  # overrides the line limit for AGENTS.md / CLAUDE.md
     exempt_sections: tuple[str, ...] = ()  # `## ` headings never flagged as too long
+    instruction_chars: int | None = None
 
 
 def _load_toml(path: Path) -> dict:
@@ -32,6 +37,19 @@ def _load_toml(path: Path) -> dict:
 
 def _env_bool(value: str) -> bool:
     return value.strip().lower() not in ("", "0", "false", "no")
+
+
+def instruction_char_threshold() -> int | None:
+    value = os.environ.get("CIMBLE_INSTRUCTION_CHARS")
+    if value is None:
+        return None
+    try:
+        threshold = int(value)
+    except ValueError:
+        threshold = 0
+    if threshold <= 0:
+        raise InstructionCharsError("CIMBLE_INSTRUCTION_CHARS must be a positive integer")
+    return threshold
 
 
 def resolve_config(
@@ -71,4 +89,5 @@ def resolve_config(
             int(toml_data["claude_md_threshold"]) if "claude_md_threshold" in toml_data else None
         ),
         exempt_sections=tuple(toml_data.get("exempt_sections", ())),
+        instruction_chars=instruction_char_threshold(),
     )

@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cimble.check import check_file, check_sections  # noqa: E402
-from cimble.config import resolve_config  # noqa: E402
+from cimble.config import InstructionCharsError, resolve_config  # noqa: E402
 
 
 def main() -> int:
@@ -27,17 +27,21 @@ def main() -> int:
         return 0
 
     root = Path(os.environ.get("CIMBLE_ROOT", path.parent))
-    config = resolve_config(root)
+    try:
+        config = resolve_config(root)
+    except InstructionCharsError as error:
+        print(json.dumps({"systemMessage": f"Cimble: {error}"}))
+        return 0
 
     messages = []
 
-    finding = check_file(path, config.file_threshold, config.claude_md_threshold)
+    finding = check_file(path, config.file_threshold, config.claude_md_threshold,
+                         instruction_chars=config.instruction_chars)
     if finding is not None:
         path = finding.path
-    if finding is not None and finding.status == "over":
-        messages.append(
-            f"{finding.path} is now {finding.lines} lines (threshold {finding.threshold}) — {finding.hint}."
-        )
+        if breach := finding.breach:
+            count, threshold, unit = breach
+            messages.append(f"{path} is now {count} {unit} (threshold {threshold}) — {finding.hint}.")
 
     for section in check_sections(path, config.section_threshold, config.exempt_sections):
         if section.status == "over":

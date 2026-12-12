@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from .check import check_file, check_sections
-from .config import resolve_config
+from .config import InstructionCharsError, instruction_char_threshold, resolve_config
 
 _PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Move to): (.+)$", re.MULTILINE)
 _SKIP = {".git", ".wine", "node_modules", ".venv", "venv", "__pycache__", "graveyard", "backups"}
@@ -104,6 +104,7 @@ def _config_root(path: Path) -> Path:
 def warnings(payload: dict, state_path: Path, *, now: float | None = None,
              home: Path | None = None) -> list[str]:
     now = time.time() if now is None else now
+    character_threshold = instruction_char_threshold()
     candidates, explicit = candidate_paths(payload, home)
     try:
         previous = json.loads(state_path.read_text())
@@ -116,6 +117,8 @@ def warnings(payload: dict, state_path: Path, *, now: float | None = None,
         try:
             stat = path.stat()
             fingerprint = [stat.st_mtime_ns, stat.st_size]
+            if character_threshold is not None and path.name in ('AGENTS.md', 'CLAUDE.md'):
+                fingerprint.append(character_threshold)
             key = str(path)
             current[key] = fingerprint
             if previous.get(key) == fingerprint:
@@ -124,12 +127,14 @@ def warnings(payload: dict, state_path: Path, *, now: float | None = None,
             if key not in previous and path not in explicit and stat.st_mtime < now - 15:
                 continue
             config = resolve_config(_config_root(path))
-            finding = check_file(path, config.file_threshold, config.claude_md_threshold)
+            finding = check_file(path, config.file_threshold, config.claude_md_threshold,
+                                 instruction_chars=character_threshold)
             if finding is None or finding.path in checked:
                 continue
             checked.add(finding.path)
-            if finding.status == 'over':
-                messages.append(f'{finding.path}: {finding.lines} lines (threshold {finding.threshold}); {finding.hint}.')
+            if breach := finding.breach:
+                count, threshold, unit = breach
+                messages.append(f'{finding.path}: {count} {unit} (threshold {threshold}); {finding.hint}.')
             for section in check_sections(finding.path, config.section_threshold, config.exempt_sections):
                 if section.status == 'over':
                     messages.append(f'{finding.path} ## {section.heading}: {section.lines} lines '
@@ -150,9 +155,13 @@ def main() -> int:
         session = str(payload.get('session_id') or payload.get('cwd') or 'default')
         key = hashlib.sha256(session.encode()).hexdigest()[:24]
         state = Path(os.environ.get('CIMBLE_CODEX_CACHE', Path.home() / '.cache/cimble-codex')) / (key + '.json')
-        messages = warnings(payload, state)
-        if messages:
-            text = 'Cimble: consider splitting oversized instructions/memory; no automatic edits.\n' + '\n'.join(messages[:12])
+        try:
+            messages = warnings(payload, state)
+            text = ('Cimble: consider splitting oversized instructions/memory; no automatic edits.\n'
+                    + '\n'.join(messages[:12])) if messages else ''
+        except InstructionCharsError as error:
+            text = f'Cimble: {error}'
+        if text:
             print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PostToolUse',
                                                      'additionalContext': text}}))
     except (OSError, ValueError, TypeError):

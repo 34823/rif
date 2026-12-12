@@ -2,6 +2,7 @@ import os
 import time
 
 from cimble.audit import audit_project, find_projects, render_markdown
+from cimble.cli import main
 
 
 def _write(path, text):
@@ -32,3 +33,12 @@ def test_audit_reports_stale_and_duplicate_lines(tmp_path):
 def test_clean_project_has_no_issues(tmp_path):
     _write(tmp_path / "CLAUDE.md", "# p\n")
     assert audit_project(tmp_path).issue_count == 0
+
+
+def test_full_audit_honors_cli_growth_thresholds(tmp_path, capsys):
+    _write(tmp_path / "AGENTS.md", "## Topic\nfirst\nsecond\n")
+
+    assert main(["audit", str(tmp_path), "--file-threshold", "2", "--section-threshold", "1", "--strict"]) == 1
+    output = capsys.readouterr().out
+    assert "OVER file:" in output and "3 / 2 lines" in output
+    assert "OVER section:" in output and "2 / 1 lines" in output

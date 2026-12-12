@@ -37,13 +37,14 @@ class ProjectAudit:
     stale: list[tuple[Path, int]] = field(default_factory=list)
     duplicates: list[tuple[str, list[Path]]] = field(default_factory=list)
     memory_files: int = 0
+    over_instruction_chars: list[tuple[Path, int, int]] = field(default_factory=list)
 
     @property
     def issue_count(self) -> int:
         return sum(
             len(x)
             for x in (
-                self.over_files, self.over_sections, self.backlinks, self.wikilinks,
+                self.over_files, self.over_instruction_chars, self.over_sections, self.backlinks, self.wikilinks,
                 self.missing_links, self.orphans, self.stale, self.duplicates,
             )
         )
@@ -85,16 +86,24 @@ def _duplicates(files: list[Path]) -> list[tuple[str, list[Path]]]:
     )
 
 
-def audit_project(project: Path, stale_days: int = DEFAULT_STALE_DAYS) -> ProjectAudit:
+def audit_project(
+    project: Path,
+    stale_days: int = DEFAULT_STALE_DAYS,
+    *,
+    cli_file_threshold: int | None = None,
+    cli_section_threshold: int | None = None,
+) -> ProjectAudit:
     project = Path(project)
-    config = resolve_config(project)
+    config = resolve_config(project, cli_file_threshold, cli_section_threshold)
     result = ProjectAudit(project)
 
     live = set(_live(find_memory_files(project) + find_claude_md_files(project)))
-    result.over_files = [
-        (f.path, f.lines, f.threshold) for f in check_thresholds(project, config.file_threshold, config.claude_md_threshold)
-        if f.status == "over" and f.path in live
-    ]
+    for f in check_thresholds(project, config.file_threshold, config.claude_md_threshold,
+                              instruction_chars=config.instruction_chars):
+        if f.path in live and (breach := f.breach):
+            count, threshold, unit = breach
+            findings = result.over_files if unit == "lines" else result.over_instruction_chars
+            findings.append((f.path, count, threshold))
     result.over_sections = [
         (s.path, s.heading, s.lines, s.threshold)
         for s in check_all_sections(project, config.section_threshold, config.exempt_sections) if s.status == "over" and s.path in live
@@ -131,6 +140,7 @@ def render_markdown(audits: list[ProjectAudit], root: Path, stale_days: int = DE
             continue
         out += ["", f"## {rel(a.path)}"]
         out += [f"- OVER file: {rel(p)} — {n} / {t} lines" for p, n, t in a.over_files]
+        out += [f"- OVER file: {rel(p)} — {n} / {t} characters" for p, n, t in a.over_instruction_chars]
         out += [f"- OVER section: {rel(p)} `## {h}` — {n} / {t} lines" for p, h, n, t in a.over_sections]
         out += [f"- backlink {s}: {rel(p)}" for p, s in a.backlinks]
         out += [f"- broken wikilink: {rel(p)} -> [[{t}]]" for p, t in a.wikilinks]

@@ -15,7 +15,7 @@ from .check import (
     check_thresholds,
     check_wikilinks,
 )
-from .config import resolve_config
+from .config import InstructionCharsError, resolve_config
 from .init import init as init_project
 from .init import init_index, init_topic
 
@@ -83,7 +83,11 @@ def _run_full(args: argparse.Namespace) -> int:
     if not projects:
         print(f"no project with AGENTS.md or CLAUDE.md under {root}", file=sys.stderr)
         return 2
-    audits = [audit_project(p, args.stale_days) for p in projects]
+    audits = [
+        audit_project(p, args.stale_days, cli_file_threshold=args.file_threshold,
+                      cli_section_threshold=args.section_threshold)
+        for p in projects
+    ]
     print(render_markdown(audits, root if args.each or len(projects) > 1 else root.parent, args.stale_days), end="")
     strict = args.strict or resolve_config(projects[0]).strict
     return 1 if strict and any(a.issue_count for a in audits) else 0
@@ -99,7 +103,8 @@ def _run_check(args: argparse.Namespace) -> int:
         cli_section_threshold=args.section_threshold,
         cli_strict=args.strict or None,
     )
-    findings = check_thresholds(root, config.file_threshold, config.claude_md_threshold)
+    findings = check_thresholds(root, config.file_threshold, config.claude_md_threshold,
+                                instruction_chars=config.instruction_chars)
     section_findings = check_all_sections(root, config.section_threshold, config.exempt_sections)
     backlink_findings = check_backlinks(root)
 
@@ -119,7 +124,9 @@ def _run_check(args: argparse.Namespace) -> int:
     if args.format == "json":
         payload = {
             "findings": [
-                {"path": str(f.path), "kind": f.kind, "lines": f.lines, "threshold": f.threshold, "status": f.status}
+                {"path": str(f.path), "kind": f.kind, "lines": f.lines, "threshold": f.threshold, "status": f.status,
+                 **({"characters": f.characters, "character_threshold": f.character_threshold}
+                    if f.characters is not None else {})}
                 for f in findings
             ],
             "sections": [
@@ -142,7 +149,9 @@ def _run_check(args: argparse.Namespace) -> int:
     else:
         for f in findings:
             hint = f"  {f.status.upper()} — {f.hint}" if f.status == "over" else "  ok"
-            print(f"{f.path}  {f.lines} / {f.threshold} lines{hint}")
+            characters = (f"; {f.characters} / {f.character_threshold} characters"
+                          if f.characters is not None else "")
+            print(f"{f.path}  {f.lines} / {f.threshold} lines{characters}{hint}")
         for s in over_sections:
             print(f"{s.path}  ## {s.heading}: {s.lines} / {s.threshold} lines  OVER — {s.hint}")
         for b in broken_backlinks:
@@ -170,7 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except InstructionCharsError as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

@@ -207,9 +207,16 @@ you reach for.
 
 Thresholds are configurable — CLI flag, then `CIMBLE_FILE_THRESHOLD` / `CIMBLE_SECTION_THRESHOLD`
 / `CIMBLE_STRICT` env vars, then a `cimble.toml` at the project root, then the 120/40 defaults.
-Two toml-only keys: `claude_md_threshold` (a separate line limit for `CLAUDE.md` only) and
+Two toml-only keys: `claude_md_threshold` (a separate line limit for `AGENTS.md` or `CLAUDE.md`) and
 `exempt_sections` (a list of `## ` headings, e.g. a long topic index, that are never flagged).
-Nothing is hardcoded to any one project's layout.
+
+Set `CIMBLE_INSTRUCTION_CHARS=12000` to also warn when the full `AGENTS.md` (or legacy
+`CLAUDE.md`) exceeds 12,000 decoded Unicode characters, including line endings, not bytes or
+model tokens. The setting is off when unset and must be a positive integer when set. It applies
+in full and brief audits (including `--strict`) and in the Claude and Codex hooks (including
+Pi integrations using `cimble.codex_hook`); export it in the environment of the process that
+runs the hook. It does not change line limits, section checks, or the limits for topic files.
+If both whole-file limits are exceeded, the finding is reported once, with the line breach.
 
 ## As a hook
 
