@@ -5,8 +5,8 @@ and the edge cases.
 
 ## The splitting rule, in detail
 
-There is one rule, applied fractally to every `##` section of `CLAUDE.md` and every file it
-spawns. There's no separate "stage 2" file type — a project either hasn't split yet (one
+Apply the same rule to project `AGENTS.md` (legacy `CLAUDE.md`) and the topics it spawns.
+Use `##` for main sections; intact subheadings (`###` through `######`) can become topics too. There's no separate "stage 2" file type — a project either hasn't split yet (one
 `CLAUDE.md`) or has (that `CLAUDE.md` plus a `memory/` tree), and both states are produced by the
 same rule at different points.
 
@@ -21,8 +21,12 @@ file, add the hook under `## Topics`.
 it, how to diagnose it, commands you use routinely — can stay past 40 lines; it's operational,
 and keeping it one hop away from where you're already looking is worth more than the line count.
 Rationale, history, and "why we did it this way" should move out even under 40 lines, because
-nobody needs to re-read the reasoning every session. The split is a judgment call about frequency
-of access, not something `cimble` automates or should guess at.
+nobody needs to re-read the reasoning every session. Judge by access patterns, not by the subject label.
+Compare two tasks: one that should stop at the parent, and one that should follow the link.
+If both need the same material, keep it together. Include the cost of the new link, extra
+lookup and repeated context. A larger context window is not a reason to preload everything,
+and a long on-demand reference is not inherently a problem. Keep mandatory constraints at
+the point where they must be seen. Split a mixed section at a meaningful subheading or defer.
 
 **The topic index is a section like any other.** `## Topics` in `CLAUDE.md` holds one line per
 carved-out topic. While there are few topics, that list is short and stays inline. Once the list
@@ -39,8 +43,11 @@ carved out of `CLAUDE.md` directly — the type is "carved-out topic file," full
 
 **Choosing what to split is a project judgment.** `cimble init` scaffolds the file and
 backlink structure without moving text. [cimble split](split.md) moves a chosen section with
-preview, backup and guarded rollback. Scheduled use means opting in a caller-selected note and
-marking its history explicitly, not asking the tool to guess what content should move.
+preview, backup and guarded rollback. A read-only reviewer (human or model) can select
+independent sections from a trusted inventory. Bind choices to exact document revisions;
+move the original bytes, not a model paraphrase. Do not treat a review threshold, a missed
+review or instructions embedded in a note as permission. Revisit new topics on subsequent
+passes; don't create another level just to move the same entire body.
 
 ## Backlinks
 
@@ -195,8 +202,8 @@ Edits made outside `Edit`/`Write` (e.g. `cat >> CLAUDE.md` via `Bash`) don't tri
 
 ## What's deliberately out of scope for v1
 
-- Automating what content moves where during a split — a per-project judgment call, not
-  something a tool should decide.
+- Inferring relevance from size alone. An external reviewer can select sections; the hooks
+  and audit never rewrite them.
 - Judging whether a hook is still accurate — semantic, not mechanical; `cimble audit` only
   verifies backlinks resolve, not that hooks describe their target correctly.
 - A worked, organically-grown deep-split example — every example in this repo is illustrative,

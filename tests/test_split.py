@@ -46,6 +46,38 @@ def apply_args(preview, backup):
     return ("--apply", "--expect-sha256", preview["sha256"], "--backup-dir", str(backup))
 
 
+def test_nested_review_and_recovery(project):
+    root, backup = project
+    (root / "AGENTS.md").write_text("[Notes](memory/site/README.md)\n")
+    folder = root / "memory/site"
+    folder.mkdir(parents=True)
+    source = folder / "README.md"
+    original = "↑ ../../AGENTS.md\n\n## Background\nIntro\n### Dates\n2001\n### Next\n2002\n"
+    source.write_text(original)
+    args = (*MANUAL, "--source", "memory/site/README.md", "--reviewed")
+    first = success(invoke(root, *args, *apply_args(success(invoke(root, *args)), backup)))
+    assert first["topic"] == "memory/site/origins.md"
+    args = ("--source", first["topic"], "--level", "3", "--heading", "Dates",
+            "--slug", "dates", "--hint", "Check dates", "--reviewed")
+    second = success(invoke(root, *args, *apply_args(success(invoke(root, *args)), backup)))
+    assert (folder / "dates.md").read_text() == "↑ origins.md\n\n# Dates\n\n2001\n"
+    assert "### Next\n2002" in (folder / "origins.md").read_text()
+    assert all(link.status == "ok" for link in check_backlinks(root))
+    for plan in (second, first):
+        success(invoke(root, "--rollback", plan["backup_id"], "--backup-dir", str(backup)))
+    assert source.read_text() == original
+    (folder.parent / "alias").symlink_to(folder)
+    assert invoke(root, *MANUAL, "--source", "memory/alias/README.md").returncode == 2
+
+
+def test_review_signals_and_exemptions():
+    from cimble.config import Config
+    text = "## A\n" + "line\n" * 40 + "## B\n### C\n" + "more\n" * 41
+    assert [s[3] for s in split.review_sections(text, Config(), instructions=False)] == ["B", "C"]
+    config = Config(file_threshold=75, exempt_sections=("B",))
+    assert [s[3] for s in split.review_sections(text, config, instructions=False)] == ["A"]
+
+
 def test_manual_cli_cycle_exact_bytes_and_links(project):
     root, backup = project
     first = b"# Notes\r\n\r\n## Background\r\n"

@@ -116,8 +116,9 @@ plus a `memory/` tree. Both are the same rule at different points.
 `cimble init` scaffolds a starting `CLAUDE.md`. `cimble init --index` and `cimble init --topic
 <slug>` scaffold the *shape* of a split — file, path, and a correctly formatted backlink — once
 you've decided to make one. [cimble split](docs/split.md) previews and moves an explicitly
-selected section with a backup and guarded rollback. Scheduled use is opt-in for marked history
-in a caller-selected note; Cimble does not decide which project rules belong in memory.
+selected section with a backup and guarded rollback. A reviewer can select a nested section
+with `--level` and require verified backlinks with `--reviewed`. The legacy `--scheduled` mode
+is specifically for marked history; neither hooks nor audit decide what to move.
 
 ## Backlinks
 

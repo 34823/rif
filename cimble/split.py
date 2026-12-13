@@ -19,6 +19,8 @@ from .config import resolve_config, tomllib
 
 SLUG = r"[a-z0-9]+(?:[-_][a-z0-9]+)*"
 NOTE = rf"{SLUG}\.md"
+SOURCE_NOTE = rf"(?:{NOTE}|README\.md)"
+SOURCE = rf"memory/(?:{SLUG}/)*{SOURCE_NOTE}"
 HISTORY = re.compile(rf"History: ({SLUG}) — (.+)")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
@@ -106,15 +108,29 @@ def _same_dir(fd: int, other: int) -> None:
         raise SplitError("directory changed during split")
 
 
+def _notes(stack: ExitStack, root: int, source: str) -> int | None:
+    if source != "AGENTS.md" and not re.fullmatch(SOURCE, source):
+        raise SplitError("source must be AGENTS.md or a note under memory/")
+    try:
+        fd = stack.enter_context(_dir("memory", root))
+    except FileNotFoundError:
+        if source == "AGENTS.md":
+            return None
+        raise
+    for part in Path(source).parts[1:-1]:
+        fd = stack.enter_context(_dir(part, fd))
+    return fd
+
+
 def _source_location(root: int, memory: int | None, source: str) -> tuple[int, str]:
     if source == "AGENTS.md":
         return root, source
-    if memory is None or not re.fullmatch(rf"memory/{NOTE}", source):
+    if memory is None or not re.fullmatch(SOURCE, source):
         raise SplitError("source must be AGENTS.md or an existing memory/<slug>.md")
-    return memory, source.removeprefix("memory/")
+    return memory, Path(source).name
 
 
-def _markdown(text: str) -> tuple[list[str], list[str], list[tuple[int, str | None]]]:
+def _markdown(text: str, level: int = 2) -> tuple[list[str], list[str], list[tuple[int, str | None]]]:
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029]|\r(?!\n)", text) or text.startswith("\ufeff"):
         raise SplitError("unsupported Markdown encoding or line endings")
     lines = text.splitlines(keepends=True)
@@ -148,14 +164,34 @@ def _markdown(text: str) -> tuple[list[str], list[str], list[tuple[int, str | No
             not heading or re.search(r"\s#+\s*$", line)
         ):
             raise SplitError("use unindented ATX headings without closing hashes")
-        if heading and len(heading[1]) <= 2:
-            headings.append((i, heading[2].rstrip() if len(heading[1]) == 2 else None))
+        if heading and (not level or len(heading[1]) <= level):
+            headings.append((i, heading[2].rstrip() if len(heading[1]) == level else None))
     if frontmatter or fence:
         raise SplitError("unclosed frontmatter or code fence")
     titles = [title for _, title in headings if title is not None]
     if len(set(titles)) != len(titles):
         raise SplitError("duplicate ## heading")
     return lines, live, headings
+
+
+def review_sections(text: str, config, *, instructions: bool):
+    """Yield (heading line, last line, depth, title) for review, not permission to move."""
+    lines, live, _ = _markdown(text, 0)
+    limit = (config.claude_md_threshold if instructions else None) or config.file_threshold
+    large = len(lines) > limit or (instructions and config.instruction_chars and len(text) > config.instruction_chars)
+    stack = []
+    sections = []
+    for i, line in enumerate(live + ["# end"]):
+        match = HEADING.fullmatch(line)
+        if not match:
+            continue
+        level, title = len(match[1]), match[2].rstrip()
+        while stack and stack[-1][1] >= level:
+            start, depth, label, exempt = stack.pop()
+            if depth > 1 and not exempt and (large or i - start - 1 > config.section_threshold):
+                sections.append((start + 1, i, depth, label))
+        stack.append((i, level, title, title in config.exempt_sections or any(s[3] for s in stack)))
+    return sorted(sections)
 
 
 def _check_links(lines: list[str], memory: int | None) -> None:
@@ -172,7 +208,7 @@ def _check_links(lines: list[str], memory: int | None) -> None:
             raise SplitError(f"unsafe or context-dependent link: {target}")
 
 
-def _check_backlink(root: int, memory: int, source: str, text: str, topic: str, required: bool) -> None:
+def _check_backlink(root: int, source: str, text: str, topic: str, required: bool) -> None:
     seen = {source, topic}
     for _ in range(9):  # the proposed link consumes one hop of the audit limit of ten
         first = _first_nonempty_line(_strip_frontmatter(text.replace("\r\n", "\n"))) or ""
@@ -182,13 +218,21 @@ def _check_backlink(root: int, memory: int, source: str, text: str, topic: str, 
             return
         match = BACKLINK_RE.fullmatch(first)
         target = (match[1] or match[2]) if match else ""
-        if target in ("../AGENTS.md", "../CLAUDE.md"):
-            _read(root, target[3:])
+        parent = Path(source).parent
+        while target.startswith("../") and parent != Path("."):
+            parent = parent.parent
+            target = target[3:]
+        if parent == Path(".") and target in ("AGENTS.md", "CLAUDE.md"):
+            _read(root, target)
             return
-        if not re.fullmatch(NOTE, target) or target in seen:
+        source = str(parent / target)
+        if not re.fullmatch(SOURCE_NOTE, target) or not re.fullmatch(SOURCE, source) or source in seen:
             raise SplitError("unsafe or cyclic backlink")
-        seen.add(target)
-        text = _read(memory, target).data.decode("utf-8")
+        seen.add(source)
+        with ExitStack() as stack:
+            fd = _notes(stack, root, source)
+            assert fd is not None
+            text = _read(fd, target).data.decode("utf-8")
     raise SplitError("backlink chain is too deep")
 
 
@@ -205,10 +249,10 @@ class Plan:
 
 def _plan(args: argparse.Namespace, project: Path, root: int, memory: int | None, original: File) -> Plan | None:
     text = original.data.decode("utf-8")
-    lines, live, headings = _markdown(text)
+    lines, live, headings = _markdown(text, args.level)
     settings = None
     if args.scheduled:
-        if memory is None or args.source == "AGENTS.md" or any(
+        if memory is None or args.source == "AGENTS.md" or args.level != 2 or args.reviewed or any(
             x is not None for x in (args.heading, args.slug, args.hint)
         ):
             raise SplitError("scheduled split takes only an explicit memory/<slug>.md source")
@@ -240,7 +284,7 @@ def _plan(args: argparse.Namespace, project: Path, root: int, memory: int | None
             seen_slugs.add(slug)
             stub = f"[{hint}]({slug}.md)"
             if "".join(lines[i+1:end]).strip() == stub:
-                expected = f"↑ {args.source.split('/')[1]}\n\n# {title}\n"
+                expected = f"↑ {Path(args.source).name}\n\n# {title}\n"
                 if not _read(memory, f"{slug}.md").data.decode("utf-8").replace("\r\n", "\n").startswith(expected):
                     raise SplitError("history stub does not point to the expected topic")
                 continue
@@ -273,15 +317,16 @@ def _plan(args: argparse.Namespace, project: Path, root: int, memory: int | None
     _check_links(live[i+1:end], None if at_root else memory)
     if re.search(r"[\[\]<>\\`]", title):
         raise SplitError("section title must be plain text")
+    destination = "memory/" + topic if at_root else str(Path(args.source).with_name(topic))
     if not at_root and memory is not None:
-        _check_backlink(root, memory, args.source.split("/")[1], text, topic, required=args.scheduled)
+        _check_backlink(root, args.source, text, destination, required=args.scheduled or args.reviewed)
     newline = "\r\n" if lines[i].endswith("\r\n") else "\n"
     link = f"[{hint}]({'memory/' if at_root else ''}{topic})"
-    backlink = "../AGENTS.md" if at_root else args.source.split("/")[1]
+    backlink = "../AGENTS.md" if at_root else Path(args.source).name
     new_source = ("".join(lines[:i+1]) + newline + link + newline
                   + (newline if end < len(lines) else "") + "".join(lines[end:])).encode("utf-8")
     new_topic = (f"↑ {backlink}{newline}{newline}# {title}{newline}{newline}" + body).encode("utf-8")
-    return Plan({"version": 1, "project": str(project), "source": args.source, "topic": f"memory/{topic}",
+    return Plan({"version": 1, "project": str(project), "source": args.source, "topic": destination,
                  "heading": title, "lines": end-i-1, "link": link, "scheduled": args.scheduled,
                  "before_sha256": _digest(original.data), "source_sha256": _digest(new_source),
                  "topic_sha256": _digest(new_topic)}, new_source, new_topic)
@@ -336,16 +381,19 @@ def _backup(fd: int, plan: Plan, original: File) -> str:
     return record
 
 
-def _check_locations(project: Path, root: int, memory: int) -> None:
-    with _path_dir(project) as current, _dir("memory", current) as notes:
+def _check_locations(project: Path, root: int, memory: int, source: str) -> None:
+    with _path_dir(project) as current, ExitStack() as stack:
         _same_dir(root, current)
+        notes = _notes(stack, current, source)
+        if notes is None:
+            raise SplitError("memory directory disappeared")
         _same_dir(memory, notes)
 
 
 def _apply(project: Path, root: int, memory: int, parent: int, name: str, topic: str,
            original: File, plan: Plan) -> None:
     with _stage(parent, plan.source, original.mode) as staged_source:
-        _check_locations(project, root, memory)
+        _check_locations(project, root, memory, plan.fields["source"])
         _same(parent, name, original)
         with _stage(memory, plan.topic, original.mode) as staged_topic:
             staged_info = os.stat(staged_topic, dir_fd=memory, follow_symlinks=False)
@@ -354,15 +402,15 @@ def _apply(project: Path, root: int, memory: int, parent: int, name: str, topic:
         if not os.path.samestat(published.info, staged_info) or published.data != plan.topic:
             raise SplitError("topic changed during publication")
         os.fsync(memory)
-        _check_locations(project, root, memory)
+        _check_locations(project, root, memory, plan.fields["source"])
         _same(memory, topic, published)
         _same(parent, name, original)
         os.replace(staged_source, name, src_dir_fd=parent, dst_dir_fd=parent)
         os.fsync(parent)
 
 
-def _rollback(project: Path, root: int, memory: int | None, backup: int, record: str) -> None:
-    if not re.fullmatch(r"[0-9a-f]{32}", record) or memory is None:
+def _rollback(project: Path, root: int, stack: ExitStack, backup: int, record: str) -> None:
+    if not re.fullmatch(r"[0-9a-f]{32}", record):
         raise SplitError("invalid rollback ID or missing memory directory")
     with _dir(record, backup) as folder:
         fields = json.loads(_read(folder, "manifest.json").data)
@@ -373,21 +421,26 @@ def _rollback(project: Path, root: int, memory: int | None, backup: int, record:
         raise SplitError("backup does not match project or is damaged")
     source_path, topic_path = fields.get("source"), fields.get("topic")
     if (not isinstance(source_path, str) or not isinstance(topic_path, str)
-            or not re.fullmatch(rf"memory/{NOTE}", topic_path) or source_path == topic_path):
+            or not re.fullmatch(SOURCE, topic_path) or not re.fullmatch(NOTE, Path(topic_path).name)
+            or source_path == topic_path
+            or Path(topic_path).parent != (Path("memory") if source_path == "AGENTS.md" else Path(source_path).parent)):
         raise SplitError("unsafe paths in backup")
+    memory = _notes(stack, root, source_path)
+    if memory is None:
+        raise SplitError("missing memory directory")
     parent, name = _source_location(root, memory, source_path)
-    topic = topic_path.split("/")[1]
+    topic = Path(topic_path).name
     current_source, current_topic = _read(parent, name), _read(memory, topic)
     if (_digest(current_source.data) != fields.get("source_sha256")
             or _digest(current_topic.data) != fields.get("topic_sha256")):
         raise SplitError("rollback refused: final hashes do not match")
     with _stage(parent, original, fields["mode"]) as staged:
-        _check_locations(project, root, memory)
+        _check_locations(project, root, memory, source_path)
         _same(parent, name, current_source)
         _same(memory, topic, current_topic)
         os.replace(staged, name, src_dir_fd=parent, dst_dir_fd=parent)
         os.fsync(parent)
-        _check_locations(project, root, memory)
+        _check_locations(project, root, memory, source_path)
         _same(memory, topic, current_topic)
         if _read(parent, name).data != original:
             raise SplitError("restored source changed; topic was not removed")
@@ -398,8 +451,10 @@ def _rollback(project: Path, root: int, memory: int | None, backup: int, record:
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser("split", help="Preview, apply or roll back one explicit memory split")
     parser.add_argument("project_dir", nargs="?", default=".")
-    parser.add_argument("--source", help="AGENTS.md or memory/<slug>.md (relative to project)")
-    parser.add_argument("--heading", help="Exact ## title, without the ## prefix")
+    parser.add_argument("--source", help="AGENTS.md or memory/**/<slug>.md (relative to project)")
+    parser.add_argument("--heading", help="Exact title without the heading prefix")
+    parser.add_argument("--level", type=int, choices=range(2, 7), default=2)
+    parser.add_argument("--reviewed", action="store_true", help="Require a complete backlink chain for explicit selections")
     parser.add_argument("--slug", help="New topic slug")
     parser.add_argument("--hint", help="Short plain-text label for the link")
     parser.add_argument("--scheduled", action="store_true", help="Only consider marked history in the explicit note")
@@ -424,7 +479,7 @@ def _run(args: argparse.Namespace) -> int:
             raise SplitError("--apply requires --expect-sha256 from preview")
         if (args.apply or args.rollback) and not args.backup_dir:
             raise SplitError("writes require --backup-dir")
-        if args.rollback is not None and (not args.rollback or args.scheduled or any(
+        if args.rollback is not None and (not args.rollback or args.scheduled or args.reviewed or args.level != 2 or any(
             x is not None for x in (args.source, args.heading, args.slug, args.hint)
         )):
             raise SplitError("--rollback takes only a backup ID and directory")
@@ -434,15 +489,12 @@ def _run(args: argparse.Namespace) -> int:
         with ExitStack() as stack:
             root = stack.enter_context(_path_dir(project))
             fcntl.flock(root, fcntl.LOCK_EX if args.apply or args.rollback else fcntl.LOCK_SH)
-            try:
-                memory = stack.enter_context(_dir("memory", root))
-            except FileNotFoundError:
-                memory = None
             if args.rollback:
                 backup = stack.enter_context(_private_backup(project, args.backup_dir))
-                _rollback(project, root, memory, backup, args.rollback)
+                _rollback(project, root, stack, backup, args.rollback)
                 print(json.dumps({"status": "rolled-back", "backup_id": args.rollback}))
                 return 0
+            memory = _notes(stack, root, args.source)
             parent, name = _source_location(root, memory, args.source)
             original = _read(parent, name)
             plan = _plan(args, project, root, memory, original)
@@ -459,7 +511,7 @@ def _run(args: argparse.Namespace) -> int:
                     os.mkdir("memory", dir_fd=root)
                     os.fsync(root)
                     memory = stack.enter_context(_dir("memory", root))
-                _apply(project, root, memory, parent, name, plan.fields["topic"].split("/")[1], original, plan)
+                _apply(project, root, memory, parent, name, Path(plan.fields["topic"]).name, original, plan)
                 output.update(status="applied", backup_id=record)
             print(json.dumps(output, ensure_ascii=False))
         return 0

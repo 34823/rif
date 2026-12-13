@@ -19,9 +19,20 @@ cimble split ./sample --source AGENTS.md --heading 'Background' \
   --expect-sha256 "$PREVIEW_SHA256" --backup-dir "$HOME/sample-split-backups"
 ```
 
-The other valid source form is `--source memory/<slug>.md`, relative to the project. Slugs use lowercase ASCII letters or digits separated by optional single hyphens or underscores. The title is case-sensitive, without `## ` or trailing whitespace; the hint is a plain-text line of at most 160 characters. The source keeps the original `##` heading followed by the new link. The topic starts with a backlink and the title as an H1, followed by the original section body byte for byte, including blank lines and any final newline (or lack of one). The next H1 or H2 ends the body; fenced examples and YAML frontmatter do not define sections.
+Notes can also be selected with `--source memory/<slug>.md` or a nested path such as `memory/ui/forms.md`. Directory components use the same slug syntax. An existing `README.md` under `memory/` can also be a source. The new note is a sibling of the source note. Slugs use lowercase ASCII letters or digits separated by optional single hyphens or underscores. The title is case-sensitive, without `## ` or trailing whitespace; the hint is a plain-text line of at most 160 characters. The source keeps the original `##` heading followed by the new link. The topic starts with a backlink and the title as an H1, followed by the original section body byte for byte, including blank lines and any final newline (or lack of one). The next H1 or H2 ends the body; fenced examples and YAML frontmatter do not define sections.
 
-## Explicit scheduling
+## Reviewed automation
+
+Use explicit selection as above with `--reviewed` to require an intact backlink chain from a
+note to the project instructions. Use `--level 3` for a `###` heading (2–6, default 2); the body
+ends before the next heading of equal or shallower depth. Subheadings retain their original
+depth, so the next review can select them without rewriting Markdown. A caller can use
+`cimble.split.review_sections(text, config, instructions=...)` for 1-based inclusive ranges,
+depths and titles, including the whole-file backstop. This is discovery, not authorization.
+Check incoming anchors, privileges, and source revision separately. Restore multiple moves
+in reverse order.
+
+## Explicit scheduling (legacy marked history)
 
 The caller, not the repository, supplies the project and one allowed note path. Do not construct that allowlist from repository-controlled text. For example, a caller may use:
 
