@@ -6,9 +6,9 @@ import sys
 
 import pytest
 
-from cimble import split
-from cimble.check import check_backlinks, check_orphans
-from cimble.cli import main
+from rif import split
+from rif.check import check_backlinks, check_orphans
+from rif.cli import main
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def project(tmp_path):
 
 def invoke(root, *args):
     return subprocess.run(
-        [sys.executable, "-m", "cimble.cli", "split", str(root), *args],
+        [sys.executable, "-m", "rif.cli", "split", str(root), *args],
         capture_output=True, text=True, check=False,
     )
 
@@ -71,7 +71,7 @@ def test_nested_review_and_recovery(project):
 
 
 def test_review_signals_and_exemptions():
-    from cimble.config import Config
+    from rif.config import Config
     text = "## A\n" + "line\n" * 40 + "## B\n### C\n" + "more\n" * 41
     assert [s[3] for s in split.review_sections(text, Config(), instructions=False)] == ["B", "C"]
     config = Config(file_threshold=75, exempt_sections=("B",))
@@ -118,7 +118,7 @@ def test_manual_cli_cycle_exact_bytes_and_links(project):
 
 def test_scheduled_repeat_error_and_rollback(project, monkeypatch):
     root, backup = project
-    monkeypatch.delenv("CIMBLE_SECTION_THRESHOLD", raising=False)
+    monkeypatch.delenv("RIF_SECTION_THRESHOLD", raising=False)
     (root / "cimble.toml").write_text("[cimble]\nsection_threshold = 3\n")
     (root / "AGENTS.md").write_text("# Notes\n")
     memory = root / "memory"
@@ -131,6 +131,11 @@ def test_scheduled_repeat_error_and_rollback(project, monkeypatch):
     other.write_text(header.replace("first-pass", "another") + body)
     topic = memory / "first-pass.md"
     preview = success(invoke(root, *SCHEDULED))
+    assert preview["status"] == "preview"
+    new_config = root / "rif.toml"
+    new_config.write_text("[rif]\nsection_threshold = 4\n")
+    assert success(invoke(root, *SCHEDULED))["status"] == "noop"
+    new_config.unlink()
     source.write_text(header + body + "\nnew line")
     refusal(invoke(root, *SCHEDULED, *apply_args(preview, backup)), "SHA-256 changed")
     assert not topic.exists() and list(backup.iterdir()) == []
@@ -139,7 +144,7 @@ def test_scheduled_repeat_error_and_rollback(project, monkeypatch):
     assert topic.read_text() == "↑ decisions.md\n\n# History: first-pass — Early changes\n\n" + body
     assert source.read_text() == header + "\n[Early changes](first-pass.md)\n"
     assert all(link.status == "ok" for link in check_backlinks(root))
-    monkeypatch.setenv("CIMBLE_SECTION_THRESHOLD", "1")
+    monkeypatch.setenv("RIF_SECTION_THRESHOLD", "1")
     assert success(invoke(root, *SCHEDULED))["status"] == "noop"
     assert success(invoke(root, *SCHEDULED, *apply_args(preview, backup)))["status"] == "noop"
     assert len(list(backup.iterdir())) == 1
@@ -159,7 +164,7 @@ def test_scheduled_repeat_error_and_rollback(project, monkeypatch):
 
 def test_scheduled_picks_one_marked_section_at_a_time_and_requires_backlink(project, monkeypatch):
     root, backup = project
-    monkeypatch.setenv("CIMBLE_SECTION_THRESHOLD", "2")
+    monkeypatch.setenv("RIF_SECTION_THRESHOLD", "2")
     (root / "memory").mkdir()
     (root / "AGENTS.md").write_text("# Notes\n")
     source = root / "memory" / "decisions.md"
@@ -276,4 +281,4 @@ def test_late_foreign_edit_does_not_publish_source_link(project, monkeypatch, ca
     assert "file changed during split" in capsys.readouterr().err
     assert source.read_bytes() == b"## Background\nConcurrent change.\n"
     assert (root / "memory" / "origins.md").read_bytes().endswith(b"The original text.\n")
-    assert not list(root.rglob(".cimble-split-*"))
+    assert not list(root.rglob(".rif-split-*"))

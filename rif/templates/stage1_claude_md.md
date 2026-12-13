@@ -1,12 +1,12 @@
-<!-- cimble:stage1:v1 -->
+<!-- rif:stage1:v1 -->
 # CLAUDE.md
 
 <!-- Everything about {{PROJECT_NAME}} lives here while it stays under ~120 lines, and while no
      single `##` section below passes ~40 lines. Once a section outgrows that (or the file
      outgrows 120 lines even with every section under 40), carve that one section out:
-     `cimble init --topic <slug>` scaffolds `memory/<slug>.md` with a correct backlink, then move
+     `rif init --topic <slug>` scaffolds `memory/<slug>.md` with a correct backlink, then move
      the content and replace the section here with a one-line hook pointing at it. Run
-     `cimble check` any time to see what's over. -->
+     `rif check` any time to see what's over. -->
 
 ## What this is
 
@@ -32,5 +32,5 @@ to webhooks — 2026-03-05`.)
 
 <!-- The index. One line per carved-out topic, specific enough to decide "open it or not"
      without opening it — same bar as a good MEMORY.md hook. Empty until something's carved out.
-     If this section itself outgrows ~40 lines, carve it out too: `cimble init --index` scaffolds
+     If this section itself outgrows ~40 lines, carve it out too: `rif init --index` scaffolds
      `memory/index.md` and this section shrinks to a single link pointing at it. -->

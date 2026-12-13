@@ -1,4 +1,4 @@
-from cimble.check import check_all_sections, check_sections
+from rif.check import check_all_sections, check_sections
 
 
 def _write(path, text):

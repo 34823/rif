@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .check import BACKLINK_RE, _first_nonempty_line, _strip_frontmatter
-from .config import resolve_config, tomllib
+from .config import load_toml, resolve_config
 
 SLUG = r"[a-z0-9]+(?:[-_][a-z0-9]+)*"
 NOTE = rf"{SLUG}\.md"
@@ -256,12 +256,7 @@ def _plan(args: argparse.Namespace, project: Path, root: int, memory: int | None
             x is not None for x in (args.heading, args.slug, args.hint)
         ):
             raise SplitError("scheduled split takes only an explicit memory/<slug>.md source")
-        try:
-            config = tomllib.loads(_read(root, "cimble.toml").data.decode("utf-8")).get("cimble", {})
-        except FileNotFoundError:
-            config = {}
-        if not isinstance(config, dict):
-            raise SplitError("invalid [cimble] configuration")
+        config = load_toml(lambda name: _read(root, name).data.decode("utf-8"))
         settings = resolve_config(project, toml_data=config)
         if settings.section_threshold < 1:
             raise SplitError("section threshold must be positive")
@@ -347,7 +342,7 @@ def _write(fd: int, name: str, data: bytes, mode: int = 0o600) -> None:
 
 @contextmanager
 def _stage(fd: int, data: bytes, mode: int):
-    name = f".cimble-split-{uuid.uuid4().hex}"
+    name = f".rif-split-{uuid.uuid4().hex}"
     _write(fd, name, data, mode)
     try:
         yield name

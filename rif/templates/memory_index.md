@@ -1,5 +1,5 @@
 {{BACKLINK}}
-<!-- cimble:memory-index:v1 -->
+<!-- rif:memory-index:v1 -->
 
 # {{PROJECT_NAME}} — memory index
 

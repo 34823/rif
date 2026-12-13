@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="cimble — self-splitting project memory for Claude Code" width="100%">
+  <img src="assets/banner.svg" alt="Rif — self-splitting project memory for Claude Code" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/34823/cimble/stargazers"><img src="https://img.shields.io/github/stars/34823/cimble?style=flat&color=4cc38a" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/34823/cimble?color=4cc38a" alt="MIT"></a>
-  <a href="https://github.com/34823/cimble/commits/main"><img src="https://img.shields.io/github/last-commit/34823/cimble?color=4cc38a" alt="Last commit"></a>
+  <a href="https://github.com/34823/rif/stargazers"><img src="https://img.shields.io/github/stars/34823/rif?style=flat&color=4cc38a" alt="Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/34823/rif?color=4cc38a" alt="MIT"></a>
+  <a href="https://github.com/34823/rif/commits/master"><img src="https://img.shields.io/github/last-commit/34823/rif?color=4cc38a" alt="Last commit"></a>
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/Python-3.10%2B-555" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/server%20%2F%20vector%20DB-none-4cc38a" alt="No server, no vector DB">
 </p>
 
-# cimble — self-splitting project memory for Claude Code
+# Rif — self-splitting project memory for Claude Code
 
 > A `CLAUDE.md` that grows by branching, not by piling on. A section outgrows its slot — it moves into its own file, with a backlink.
 > Plain markdown, no server, no vector DB.
@@ -19,15 +19,16 @@
 **Quick start:**
 
 ```
-pip install cimble
-cimble init my-project
-cimble audit my-project
+python -m pip install git+https://github.com/34823/rif.git
+rif init my-project
+rif audit my-project
 ```
 
-Or as a Claude Code plugin (adds the `cimble` skill and the growth-threshold hook):
+Or as a Claude Code plugin (adds the `rif` skill and the growth-threshold hook):
 
 ```
-/plugin install cimble --marketplace 34823/cimble
+/plugin marketplace add 34823/rif
+/plugin install rif@rif
 ```
 
 Works with any agent that reads a `CLAUDE.md`-shaped file.
@@ -38,10 +39,10 @@ Checks also support `AGENTS.md`. When both instruction filenames exist in one di
 `AGENTS.md` is checked once and `CLAUDE.md` remains a compatibility entry point. This works
 with Claude wrappers containing `@AGENTS.md`; AGENTS-only projects are included in audits.
 The existing `claude_md_threshold` setting applies to either instruction filename.
-`cimble init` continues to create legacy `CLAUDE.md` scaffolds.
+`rif init` continues to create legacy `CLAUDE.md` scaffolds.
 
-For Codex, configure a command `PostToolUse` hook running `python3 -m cimble.codex_hook`
-with cimble installed in that Python environment. Approve the new hook through Codex's
+For Codex, configure a command `PostToolUse` hook running `python3 -m rif.codex_hook`
+with Rif installed in that Python environment. Approve the new hook through Codex's
 normal hook review. The adapter understands `apply_patch`'s `tool_input.command`; for
 shell edits it compares instruction/memory mtimes in the current directory, ancestors,
 immediate projects, shared Claude auto-memory and the main checkout of a git worktree.
@@ -50,11 +51,7 @@ The first scan establishes a baseline for old files; explicit patch paths and re
 are checked immediately. Later changes are checked once per session fingerprint.
 Warnings are advice only: the adapter never rewrites memory or blocks a successful tool.
 
-Progressive, self-splitting project memory for Claude Code (and any agent that reads a
-`CLAUDE.md`-shaped file).
-
-Named after **cambium** — the living layer in a tree trunk where old growth turns into new
-growth — kept simple. *Cambium, but simple.*
+The name **Rif** (риф) means “reef” in Russian.
 
 ## The cycle
 
@@ -69,7 +66,7 @@ That's the whole idea. Everything below is detail.
 ## Why
 
 `CLAUDE.md` files rot in one of two directions: they stay too small to be useful, or they grow
-into a 400-line wall nobody reads before editing. cimble gives growth a shape instead of a
+into a 400-line wall nobody reads before editing. Rif gives growth a shape instead of a
 ceiling — a project's memory is allowed to get big, but only by branching, never by piling on.
 
 ## Why not an MCP memory server
@@ -79,7 +76,7 @@ server process, a vector database, embeddings, a background indexer — sometime
 these stacked together. That buys semantic search, at the cost of a service to run, a schema
 to maintain, and results that even the person who set it up can't fully predict or audit.
 
-cimble bets the other way. Memory is plain markdown files, read the exact same way the agent
+Rif bets the other way. Memory is plain markdown files, read the exact same way the agent
 already reads `CLAUDE.md` — no server, no embeddings, no ranking step to get wrong. Retrieval
 is a fixed rule, not a similarity score: **lazy descent** from `CLAUDE.md`, one hop into
 `memory/` only if a hook matches the task. What gets read is exactly what a human can predict
@@ -89,7 +86,7 @@ context bloat that then needs its own compression layer to fix. And because it's
 git, every memory is diffable, reviewable in a normal PR, and portable to any agent that reads
 a `CLAUDE.md`-shaped file — not locked to one vendor's plugin format.
 
-The trade-off is real: no fuzzy search across everything ever written. cimble's bet is that for
+The trade-off is real: no fuzzy search across everything ever written. Rif's bet is that for
 how an agent actually works session to session, a handful of well-named hooks beats a large
 index it has to query — simpler to reason about, and in practice more precise, than a fleet of
 MCP memory servers doing semantic retrieval underneath.
@@ -113,9 +110,9 @@ There's no `constitution.md`, and no "stage 2" as a separate shape to scaffold �
 hasn't split yet just looks like a single `CLAUDE.md`; a project that has looks like `CLAUDE.md`
 plus a `memory/` tree. Both are the same rule at different points.
 
-`cimble init` scaffolds a starting `CLAUDE.md`. `cimble init --index` and `cimble init --topic
+`rif init` scaffolds a starting `CLAUDE.md`. `rif init --index` and `rif init --topic
 <slug>` scaffold the *shape* of a split — file, path, and a correctly formatted backlink — once
-you've decided to make one. [cimble split](docs/split.md) previews and moves an explicitly
+you've decided to make one. [rif split](docs/split.md) previews and moves an explicitly
 selected section with a backup and guarded rollback. A reviewer can select a nested section
 with `--level` and require verified backlinks with `--reviewed`. The legacy `--scheduled` mode
 is specifically for marked history; neither hooks nor audit decide what to move.
@@ -129,7 +126,7 @@ Every file under `memory/` starts with one fixed-format line pointing at whateve
 ```
 
 or, for a file carved out of an index: `↑ index.md`. This is what lets a cold read of a deep
-topic file trace back to the top — and what `cimble audit` parses to catch a broken or renamed
+topic file trace back to the top — and what `rif audit` parses to catch a broken or renamed
 path, or a copy-paste cycle, before it rots silently.
 
 ## Reading it back: lazy descent
@@ -162,79 +159,69 @@ above it) has no such requirement. See `docs/methodology.md` for the full split.
 Inside `memory/`, files reference each other *sideways* by slug, not by path: `[[debug-conventions]]`,
 not `[debug](../debug/conventions.md)`. The slug comes from a `name:` field in the file's
 frontmatter (falls back to the filename stem). This survives files moving around during a later
-split — paths break, slugs don't. `cimble audit` flags references that don't
+split — paths break, slugs don't. `rif audit` flags references that don't
 resolve. (Backlinks, above, are the one mandatory *upward* pointer; wikilinks are optional
 lateral references between topics.)
-
-## Install
-
-```bash
-pip install cimble
-```
-
-Or as a Claude Code plugin (adds the `cimble` skill and the growth-threshold hook automatically):
-
-```
-/plugin install cimble --marketplace 34823/cimble
-```
 
 ## Usage
 
 ```bash
 # Start a new project
-cimble init my-project
+rif init my-project
 
 # Once a section is worth carving out
-cimble init my-project --topic backend
+rif init my-project --topic backend
 
 # Once the topic index itself needs its own file
-cimble init my-project --index
+rif init my-project --index
 
 # One read-only report: thresholds, backlinks, wikilinks, orphans, stale files, duplicated lines
-cimble audit my-project
+rif audit my-project
 
 # Same, but exit non-zero if anything's over (for CI)
-cimble audit my-project --strict
+rif audit my-project --strict
 
 # Every project under a folder
-cimble audit ~/work --each --exclude archive
+rif audit ~/work --each --exclude archive
 ```
 
 Useful flags: `--stale-days N` (flag files untouched for N days, default 60), `--format json` (for scripts),
-`--brief` (the old short report: thresholds and backlinks only). A scheduled `cimble audit <folder> --each` is a
+`--brief` (the old short report: thresholds and backlinks only). A scheduled `rif audit <folder> --each` is a
 cheap way to watch memory across many projects.
 
 `create-memory` works as an alias for `init`; `check` and `check-memory` for `audit`, if that's the name
 you reach for.
 
-Thresholds are configurable — CLI flag, then `CIMBLE_FILE_THRESHOLD` / `CIMBLE_SECTION_THRESHOLD`
-/ `CIMBLE_STRICT` env vars, then a `cimble.toml` at the project root, then the 120/40 defaults.
+Thresholds are configurable — CLI flag, then `RIF_FILE_THRESHOLD` / `RIF_SECTION_THRESHOLD`
+/ `RIF_STRICT` env vars, then `[rif]` in `rif.toml` at the project root, then the 120/40 defaults.
+If `rif.toml` is absent, Rif reads `[cimble]` from `cimble.toml`; an existing `rif.toml` wins
+without merging the files. Use `RIF_*` for environment settings.
 Two toml-only keys: `claude_md_threshold` (a separate line limit for `AGENTS.md` or `CLAUDE.md`) and
 `exempt_sections` (a list of `## ` headings, e.g. a long topic index, that are never flagged).
 
-Set `CIMBLE_INSTRUCTION_CHARS=12000` to also warn when the full `AGENTS.md` (or legacy
+Set `RIF_INSTRUCTION_CHARS=12000` to also warn when the full `AGENTS.md` (or legacy
 `CLAUDE.md`) exceeds 12,000 decoded Unicode characters, including line endings, not bytes or
 model tokens. The setting is off when unset and must be a positive integer when set. It applies
 in full and brief audits (including `--strict`) and in the Claude and Codex hooks (including
-Pi integrations using `cimble.codex_hook`); export it in the environment of the process that
+Pi integrations using `rif.codex_hook`); export it in the environment of the process that
 runs the hook. It does not change line limits, section checks, or the limits for topic files.
 If both whole-file limits are exceeded, the finding is reported once, with the line breach.
 
 ## As a hook
 
-Installing this as a Claude Code plugin wires `cimble audit` into `PostToolUse` on `Edit`/`Write`
+Installing this as a Claude Code plugin wires the growth check into `PostToolUse` on `Edit`/`Write`
 — the moment an edit pushes a section, or a whole file, over threshold, you get a `systemMessage`
-nudge (or, in `--strict`/`CIMBLE_STRICT` mode, an error Claude has to act on before continuing).
+nudge (or, in `--strict`/`RIF_STRICT` mode, an error Claude has to act on before continuing).
 See `docs/methodology.md` for the full hook design and why `PostToolUse` beats a session-end
 check for this specific job.
 
-The JSON adapter `python -m cimble.codex_hook` also supports agent-independent storage:
-`CIMBLE_LEGACY_CLAUDE_MEMORY=0` disables legacy Claude project-memory discovery;
-`CIMBLE_IGNORE_PATHS` is an OS-path-separator-delimited list of excluded subtrees (including
+The JSON adapter `python -m rif.codex_hook` also supports agent-independent storage:
+`RIF_LEGACY_CLAUDE_MEMORY=0` disables legacy Claude project-memory discovery;
+`RIF_IGNORE_PATHS` is an OS-path-separator-delimited list of excluded subtrees (including
 explicit paths and symlink aliases). A caller that knows the exact edited file may send
 `"explicit_only": true` with `tool_input.file_path` to avoid unrelated scope discovery.
 Do not set this for opaque shell commands: their changed paths are not known.
-`CIMBLE_CODEX_CACHE` selects an isolated cache directory, including for tests.
+`RIF_CODEX_CACHE` selects an isolated cache directory, including for tests.
 
 ## Examples
 
@@ -243,7 +230,7 @@ split — fictitious projects, no real data, just the shape.
 
 ## Docs
 
-Building or hacking on cimble itself: [`docs/DEVELOPING.md`](docs/DEVELOPING.md) (running, layout, rules).
+Building or hacking on Rif itself: [`docs/DEVELOPING.md`](docs/DEVELOPING.md) (running, layout, rules).
 
 Full write-up — the diary, the promotion rule (diary → CLAUDE.md/memory, dated vs. undated
 facts), `feedback_*` entries, backlinks, the diary anchor, lazy descent, the dispatcher-root
@@ -251,10 +238,10 @@ exception, and the hook design — lives in [`docs/methodology.md`](docs/methodo
 
 ## Feedback
 
-If it is useful, a ⭐ on the repo helps others find it ([contributing](CONTRIBUTING.md), [security](SECURITY.md)). Ideas and questions — [Discussions](https://github.com/34823/cimble/discussions); bugs — [Issues](https://github.com/34823/cimble/issues).
+If it is useful, a ⭐ on the repo helps others find it ([contributing](CONTRIBUTING.md), [security](SECURITY.md)). Ideas and questions — [Discussions](https://github.com/34823/rif/discussions); bugs — [Issues](https://github.com/34823/rif/issues).
 
 MIT license.
 
 ## Star history
 
-[![Star History](https://api.star-history.com/svg?repos=34823/cimble&type=Date)](https://star-history.com/#34823/cimble&Date)
+[![Star History](https://api.star-history.com/svg?repos=34823/rif&type=Date)](https://star-history.com/#34823/rif&Date)

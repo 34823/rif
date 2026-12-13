@@ -73,7 +73,7 @@ def candidate_paths(payload: dict, home: Path | None = None) -> tuple[set[Path],
     explicit = {(p if p.is_absolute() else cwd / p).resolve() for p in explicit}
     candidates = set(explicit)
     home = home or Path.home()
-    ignored = [Path(p).resolve() for p in os.environ.get('CIMBLE_IGNORE_PATHS', '').split(os.pathsep) if p]
+    ignored = [Path(p).resolve() for p in os.environ.get('RIF_IGNORE_PATHS', '').split(os.pathsep) if p]
     # Exact file tools can opt out of broad discovery; opaque shell tools must not.
     scopes = () if payload.get('explicit_only') is True else project_scopes(cwd)
     for scope in scopes:
@@ -83,7 +83,7 @@ def candidate_paths(payload: dict, home: Path | None = None) -> tuple[set[Path],
                 candidates.add(path)
                 break
         candidates.update(_memory_files(scope / 'memory'))
-        if os.environ.get('CIMBLE_LEGACY_CLAUDE_MEMORY', '1') != '0':
+        if os.environ.get('RIF_LEGACY_CLAUDE_MEMORY', '1') != '0':
             encoded = str(scope).replace('/', '-')
             candidates.update(_memory_files(home / '.claude' / 'projects' / encoded / 'memory'))
     # Exclusions also apply to explicitly edited generated files and symlink aliases.
@@ -154,13 +154,13 @@ def main() -> int:
         payload = json.load(sys.stdin)
         session = str(payload.get('session_id') or payload.get('cwd') or 'default')
         key = hashlib.sha256(session.encode()).hexdigest()[:24]
-        state = Path(os.environ.get('CIMBLE_CODEX_CACHE', Path.home() / '.cache/cimble-codex')) / (key + '.json')
+        state = Path(os.environ.get('RIF_CODEX_CACHE', Path.home() / '.cache/rif-codex')) / (key + '.json')
         try:
             messages = warnings(payload, state)
-            text = ('Cimble: consider splitting oversized instructions/memory; no automatic edits.\n'
+            text = ('Rif: consider splitting oversized instructions/memory; no automatic edits.\n'
                     + '\n'.join(messages[:12])) if messages else ''
         except InstructionCharsError as error:
-            text = f'Cimble: {error}'
+            text = f'Rif: {error}'
         if text:
             print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PostToolUse',
                                                      'additionalContext': text}}))

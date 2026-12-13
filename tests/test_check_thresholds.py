@@ -1,4 +1,4 @@
-from cimble.check import check_file, check_thresholds
+from rif.check import check_file, check_thresholds
 
 from .conftest import make_file_with_lines
 
@@ -62,7 +62,7 @@ def test_custom_thresholds_via_arguments(tmp_project):
 
 
 def test_claude_md_threshold_overrides_only_claude_md(tmp_project):
-    from cimble.check import check_file
+    from rif.check import check_file
 
     claude = tmp_project / "CLAUDE.md"
     claude.write_text("\n".join(f"l{i}" for i in range(150)) + "\n", encoding="utf-8")

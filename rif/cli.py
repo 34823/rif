@@ -1,4 +1,4 @@
-"""Cimble's scaffolding, audit and explicit memory split CLI."""
+"""Rif's scaffolding, audit and explicit memory split CLI."""
 from __future__ import annotations
 
 import argparse
@@ -170,7 +170,7 @@ def _run_check(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="cimble")
+    parser = argparse.ArgumentParser(prog="rif")
     subparsers = parser.add_subparsers(dest="command", required=True)
     _add_init_parser(subparsers)
     _add_check_parser(subparsers)

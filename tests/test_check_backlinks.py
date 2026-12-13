@@ -1,4 +1,4 @@
-from cimble.check import check_backlinks
+from rif.check import check_backlinks
 
 
 def _write(path, text):

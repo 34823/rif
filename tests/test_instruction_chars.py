@@ -4,8 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from cimble.cli import main
-from cimble.codex_hook import warnings
+from rif.cli import main
+from rif.codex_hook import warnings
 
 
 def write_instructions(tmp_path):
@@ -18,7 +18,7 @@ def write_instructions(tmp_path):
 
 def test_audit_and_brief_count_unicode_instructions(tmp_path, monkeypatch, capsys):
     write_instructions(tmp_path)
-    monkeypatch.delenv('CIMBLE_INSTRUCTION_CHARS', raising=False)
+    monkeypatch.delenv('RIF_INSTRUCTION_CHARS', raising=False)
     audit = ['audit', str(tmp_path), '--strict']
     assert main(audit) == 0
     assert 'OVER file:' not in capsys.readouterr().out
@@ -26,10 +26,10 @@ def test_audit_and_brief_count_unicode_instructions(tmp_path, monkeypatch, capsy
     assert main(brief) == 0
     assert 'characters' not in json.loads(capsys.readouterr().out)['findings'][0]
 
-    monkeypatch.setenv('CIMBLE_INSTRUCTION_CHARS', '28000')
+    monkeypatch.setenv('RIF_INSTRUCTION_CHARS', '28000')
     assert main(audit) == 0  # Equal, even though the UTF-8 byte size is much larger.
     capsys.readouterr()
-    monkeypatch.setenv('CIMBLE_INSTRUCTION_CHARS', '12000')
+    monkeypatch.setenv('RIF_INSTRUCTION_CHARS', '12000')
     assert main(audit) == 1
     assert '28000 / 12000 characters' in capsys.readouterr().out
     assert main(brief) == 1
@@ -46,8 +46,8 @@ def test_audit_and_brief_count_unicode_instructions(tmp_path, monkeypatch, capsy
 def test_growth_hook_warns_once_per_fingerprint(tmp_path, monkeypatch):
     instructions = write_instructions(tmp_path)
     now = instructions.stat().st_mtime
-    monkeypatch.setenv('CIMBLE_LEGACY_CLAUDE_MEMORY', '0')
-    monkeypatch.setattr('cimble.codex_hook.project_scopes', lambda cwd: {cwd})
+    monkeypatch.setenv('RIF_LEGACY_CLAUDE_MEMORY', '0')
+    monkeypatch.setattr('rif.codex_hook.project_scopes', lambda cwd: {cwd})
     for explicit in (False, True):
         if explicit:
             instructions.rename(tmp_path / 'CLAUDE.md')
@@ -55,9 +55,9 @@ def test_growth_hook_warns_once_per_fingerprint(tmp_path, monkeypatch):
         else:
             payload = {'cwd': str(tmp_path), 'tool_input': {'command': 'opaque'}}
         state = tmp_path / f'state-{explicit}.json'
-        monkeypatch.delenv('CIMBLE_INSTRUCTION_CHARS', raising=False)
+        monkeypatch.delenv('RIF_INSTRUCTION_CHARS', raising=False)
         assert warnings(payload, state, now=now) == []
-        monkeypatch.setenv('CIMBLE_INSTRUCTION_CHARS', '12000')
+        monkeypatch.setenv('RIF_INSTRUCTION_CHARS', '12000')
         [message] = warnings(payload, state, now=now)
         assert '28000 characters (threshold 12000)' in message
         assert warnings(payload, state, now=now) == []
@@ -65,7 +65,7 @@ def test_growth_hook_warns_once_per_fingerprint(tmp_path, monkeypatch):
 
 def test_compat_hook_limits_instructions_not_topics(tmp_path, monkeypatch):
     instructions = write_instructions(tmp_path)
-    monkeypatch.setenv('CIMBLE_INSTRUCTION_CHARS', '12000')
+    monkeypatch.setenv('RIF_INSTRUCTION_CHARS', '12000')
     wrapper = instructions.with_name('CLAUDE.md')
     wrapper.write_text('@AGENTS.md\n')
     topic = instructions.parent / 'memory/topic.md'
@@ -84,17 +84,17 @@ def test_compat_hook_limits_instructions_not_topics(tmp_path, monkeypatch):
 def test_audit_rejects_invalid_character_limit(tmp_path):
     write_instructions(tmp_path)
     for value in ('', '0', '-1', '12.5', 'not-a-number'):
-        result = subprocess.run([sys.executable, '-m', 'cimble.cli', 'audit', str(tmp_path)],
-                                capture_output=True, text=True, env=dict(os.environ, CIMBLE_INSTRUCTION_CHARS=value))
+        result = subprocess.run([sys.executable, '-m', 'rif.cli', 'audit', str(tmp_path)],
+                                capture_output=True, text=True, env=dict(os.environ, RIF_INSTRUCTION_CHARS=value))
         assert result.returncode == 2
-        assert 'CIMBLE_INSTRUCTION_CHARS must be a positive integer' in result.stderr
+        assert 'RIF_INSTRUCTION_CHARS must be a positive integer' in result.stderr
 
 
 def test_invalid_character_limit_is_nonblocking_in_codex_protocol(tmp_path):
     instructions = write_instructions(tmp_path)
-    env = dict(os.environ, CIMBLE_INSTRUCTION_CHARS='0', CIMBLE_CODEX_CACHE=str(instructions.parent / 'cache'))
+    env = dict(os.environ, RIF_INSTRUCTION_CHARS='0', RIF_CODEX_CACHE=str(instructions.parent / 'cache'))
     payload = {'cwd': str(instructions.parent), 'explicit_only': True, 'tool_input': {'file_path': str(instructions)}}
-    result = subprocess.run([sys.executable, '-m', 'cimble.codex_hook'], input=json.dumps(payload),
+    result = subprocess.run([sys.executable, '-m', 'rif.codex_hook'], input=json.dumps(payload),
                             capture_output=True, text=True, check=True, env=env)
     context = json.loads(result.stdout)['hookSpecificOutput']['additionalContext']
-    assert 'CIMBLE_INSTRUCTION_CHARS must be a positive integer' in context
+    assert 'RIF_INSTRUCTION_CHARS must be a positive integer' in context

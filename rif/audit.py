@@ -1,4 +1,4 @@
-"""Read-only memory audit: every check of `cimble check` plus staleness and duplicated lines,
+"""Read-only memory audit: every check of `rif check` plus staleness and duplicated lines,
 over one project or over every project under a parent directory. Changes nothing."""
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ def render_markdown(audits: list[ProjectAudit], root: Path, stale_days: int = DE
         except ValueError:
             return str(p)
 
-    out = ["# cimble audit", "", "| project | memory files | issues |", "|---|---|---|"]
+    out = ["# rif audit", "", "| project | memory files | issues |", "|---|---|---|"]
     out += [f"| {rel(a.path)} | {a.memory_files} | {a.issue_count} |" for a in audits]
     for a in audits:
         if not a.issue_count:

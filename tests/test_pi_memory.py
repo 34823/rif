@@ -1,5 +1,5 @@
 """Pi can opt out of legacy storage and exclude generated memory explicitly."""
-from cimble.codex_hook import candidate_paths, warnings
+from rif.codex_hook import candidate_paths, warnings
 
 
 def test_pi_does_not_probe_claude_memory(tmp_path, monkeypatch):
@@ -10,7 +10,7 @@ def test_pi_does_not_probe_claude_memory(tmp_path, monkeypatch):
     legacy.mkdir(parents=True)
     note = legacy / 'feedback.md'
     note.write_text('line\n' * 150)
-    monkeypatch.setenv('CIMBLE_LEGACY_CLAUDE_MEMORY', '0')
+    monkeypatch.setenv('RIF_LEGACY_CLAUDE_MEMORY', '0')
     paths, _ = candidate_paths({'cwd': str(project)}, home)
     assert note not in paths
 
@@ -22,8 +22,8 @@ def test_generated_excluded_even_explicit_and_alias(tmp_path, monkeypatch):
     note.write_text('line\n' * 150)
     alias = tmp_path / 'alias.md'
     alias.symlink_to(note)
-    monkeypatch.setenv('CIMBLE_IGNORE_PATHS', str(generated))
-    monkeypatch.setenv('CIMBLE_LEGACY_CLAUDE_MEMORY', '0')
+    monkeypatch.setenv('RIF_IGNORE_PATHS', str(generated))
+    monkeypatch.setenv('RIF_LEGACY_CLAUDE_MEMORY', '0')
     for path in (note, alias):
         payload = {'cwd': str(tmp_path), 'tool_input': {'file_path': str(path)}}
         paths, explicit = candidate_paths(payload, tmp_path)
@@ -38,7 +38,7 @@ def test_explicit_only_does_not_discover_scopes(tmp_path, monkeypatch):
     note.write_text('line\n' * 150)
     def forbidden(*args):
         raise AssertionError('exact file tools must not scan unrelated projects')
-    monkeypatch.setattr('cimble.codex_hook.project_scopes', forbidden)
+    monkeypatch.setattr('rif.codex_hook.project_scopes', forbidden)
     payload = {'cwd': str(tmp_path), 'explicit_only': True,
                'tool_input': {'file_path': str(note)}}
     assert candidate_paths(payload, tmp_path) == ({note}, {note})

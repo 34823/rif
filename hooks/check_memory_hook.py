@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PostToolUse adapter: warn/block when edited AGENTS.md, CLAUDE.md or memory/*.md crosses its
-growth threshold (whole-file backstop or a single ## section). Delegates to cimble.check for the
+growth threshold (whole-file backstop or a single ## section). Delegates to rif.check for the
 actual logic."""
 import json
 import os
@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from cimble.check import check_file, check_sections  # noqa: E402
-from cimble.config import InstructionCharsError, resolve_config  # noqa: E402
+from rif.check import check_file, check_sections  # noqa: E402
+from rif.config import InstructionCharsError, resolve_config  # noqa: E402
 
 
 def main() -> int:
@@ -26,11 +26,11 @@ def main() -> int:
     if path.suffix != ".md":
         return 0
 
-    root = Path(os.environ.get("CIMBLE_ROOT", path.parent))
+    root = Path(os.environ.get("RIF_ROOT", path.parent))
     try:
         config = resolve_config(root)
     except InstructionCharsError as error:
-        print(json.dumps({"systemMessage": f"Cimble: {error}"}))
+        print(json.dumps({"systemMessage": f"Rif: {error}"}))
         return 0
 
     messages = []

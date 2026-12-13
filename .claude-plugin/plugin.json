@@ -1,10 +1,10 @@
 {
-  "name": "cimble",
+  "name": "rif",
   "description": "Progressive, self-splitting project memory for Claude Code: any CLAUDE.md section that outgrows its slot carves into its own memory/ topic file, one layer at a time.",
   "author": {
     "name": "34823"
   },
   "version": "0.1.0",
-  "homepage": "https://github.com/34823/cimble",
+  "homepage": "https://github.com/34823/rif",
   "license": "MIT"
 }

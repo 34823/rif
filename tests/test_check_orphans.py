@@ -1,4 +1,4 @@
-from cimble.check import check_orphans
+from rif.check import check_orphans
 
 
 def _write(path, text):

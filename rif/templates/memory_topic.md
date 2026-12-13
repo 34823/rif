@@ -1,5 +1,5 @@
 {{BACKLINK}}
-<!-- cimble:memory-topic:v1 -->
+<!-- rif:memory-topic:v1 -->
 
 # {{TOPIC_NAME}}
 

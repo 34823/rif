@@ -1,12 +1,12 @@
 {
-  "name": "cimble",
-  "description": "Development marketplace for cimble: progressive, self-splitting project memory for Claude Code",
+  "name": "rif",
+  "description": "Development marketplace for rif: progressive, self-splitting project memory for Claude Code",
   "owner": {
     "name": "34823"
   },
   "plugins": [
     {
-      "name": "cimble",
+      "name": "rif",
       "description": "Progressive, self-splitting project memory for Claude Code: any CLAUDE.md section that outgrows its slot carves into its own memory/ topic file, one layer at a time.",
       "version": "0.1.0",
       "source": "./",

@@ -5,9 +5,9 @@ import sys
 import time
 from pathlib import Path
 
-from cimble.audit import audit_project, find_projects
-from cimble.check import check_file, check_thresholds, find_claude_md_files
-from cimble.codex_hook import candidate_paths, project_scopes, warnings
+from rif.audit import audit_project, find_projects
+from rif.check import check_file, check_thresholds, find_claude_md_files
+from rif.codex_hook import candidate_paths, project_scopes, warnings
 
 
 def write(path, text):
@@ -115,8 +115,8 @@ def test_worktree_includes_main_checkout(tmp_path):
 
 def test_codex_module_outputs_nonblocking_context(tmp_path):
     path = write(tmp_path / 'AGENTS.md', 'line\n' * 121)
-    env = dict(os.environ, CIMBLE_CODEX_CACHE=str(tmp_path / 'cache'))
-    result = subprocess.run([sys.executable, '-m', 'cimble.codex_hook'],
+    env = dict(os.environ, RIF_CODEX_CACHE=str(tmp_path / 'cache'))
+    result = subprocess.run([sys.executable, '-m', 'rif.codex_hook'],
                             input=json.dumps({'cwd': str(tmp_path), 'tool_input': {'file_path': str(path)}}),
                             text=True, capture_output=True, env=env)
     assert result.returncode == 0
@@ -135,7 +135,7 @@ def test_claude_hook_checks_agents(tmp_path):
 
 
 def test_dispatcher_threshold_does_not_leak_into_child_project(tmp_path):
-    write(tmp_path / 'cimble.toml', '[cimble]\nclaude_md_threshold = 400\n')
+    write(tmp_path / 'rif.toml', '[rif]\nclaude_md_threshold = 400\n')
     path = write(tmp_path / 'project/AGENTS.md', 'line\n' * 121)
     result = warnings({'cwd': str(tmp_path), 'tool_input': {'file_path': str(path)}},
                       tmp_path / 'state.json', home=tmp_path / 'home')

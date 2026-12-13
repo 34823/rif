@@ -3,22 +3,26 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cimble"
+name = "rif"
 version = "0.1.0"
 description = "Progressive, self-splitting project memory for Claude Code (and friends)."
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = ["tomli; python_version < '3.11'"]
 license = { text = "MIT" }
 authors = [{ name = "Dima" }]
 
+[project.urls]
+Repository = "https://github.com/34823/rif"
+
 [project.scripts]
-cimble = "cimble.cli:main"
+rif = "rif.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["cimble*"]
+include = ["rif*"]
 
 [tool.setuptools.package-data]
-"cimble" = ["templates/*.md"]
+"rif" = ["templates/*.md"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

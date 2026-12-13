@@ -1,4 +1,4 @@
-from cimble.check import check_wikilinks
+from rif.check import check_wikilinks
 
 
 def _write(path, text):

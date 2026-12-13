@@ -1,4 +1,4 @@
-from cimble.check import check_missing_links
+from rif.check import check_missing_links
 
 
 def _write(path, text):

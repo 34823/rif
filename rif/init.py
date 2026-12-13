@@ -1,4 +1,4 @@
-"""Scaffolding: `cimble init` / `cimble create-memory`."""
+"""Scaffolding: `rif init` / `rif create-memory`."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,9 +7,9 @@ from typing import Literal
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-_CLAUDE_MD_MARKER = "<!-- cimble:stage1:v1 -->"
-_MEMORY_INDEX_MARKER = "<!-- cimble:memory-index:v1 -->"
-_MEMORY_TOPIC_MARKER = "<!-- cimble:memory-topic:v1 -->"
+_CLAUDE_MD_MARKER = "<!-- rif:stage1:v1 -->"
+_MEMORY_INDEX_MARKER = "<!-- rif:memory-index:v1 -->"
+_MEMORY_TOPIC_MARKER = "<!-- rif:memory-topic:v1 -->"
 
 ActionKind = Literal["created", "skipped-exists", "skipped-dry-run"]
 
@@ -27,7 +27,7 @@ def _render(template_name: str, substitutions: dict[str, str]) -> str:
     return text
 
 
-def _is_untouched_cimble_file(path: Path, marker: str) -> bool:
+def _is_untouched_rif_file(path: Path, marker: str) -> bool:
     if not path.is_file():
         return False
     try:
@@ -40,7 +40,7 @@ def _write_if_absent(
     path: Path, template_name: str, substitutions: dict[str, str], marker: str, force: bool, dry_run: bool
 ) -> InitAction:
     if path.exists():
-        if not (force and _is_untouched_cimble_file(path, marker)):
+        if not (force and _is_untouched_rif_file(path, marker)):
             return InitAction(path, "skipped-exists")
     if dry_run:
         return InitAction(path, "skipped-dry-run")
@@ -55,7 +55,7 @@ def init(
     force: bool = False,
     dry_run: bool = False,
 ) -> list[InitAction]:
-    """Scaffold a starting CLAUDE.md — the only thing `cimble init` generates without a target.
+    """Scaffold a starting CLAUDE.md — the only thing `rif init` generates without a target.
 
     Splitting content out into memory/ is a per-project judgment call (what moves where), so it's
     not automated here — use `init_index`/`init_topic` to scaffold the *shape* of a split once

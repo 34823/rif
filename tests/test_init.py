@@ -1,4 +1,4 @@
-from cimble.init import init, init_index, init_topic
+from rif.init import init, init_index, init_topic
 
 
 def test_creates_claude_md_in_fresh_dir(tmp_project):
@@ -17,7 +17,7 @@ def test_refuses_to_overwrite_existing(tmp_project):
     assert claude_md.read_text() == "hand-written content\n"
 
 
-def test_force_recreates_untouched_cimble_file(tmp_project):
+def test_force_recreates_untouched_rif_file(tmp_project):
     init(tmp_project, project_name="demo")
     claude_md = tmp_project / "CLAUDE.md"
     before = claude_md.read_text()
@@ -28,10 +28,10 @@ def test_force_recreates_untouched_cimble_file(tmp_project):
 
 def test_force_does_not_override_human_edited_file(tmp_project):
     claude_md = tmp_project / "CLAUDE.md"
-    claude_md.write_text("hand-written, no cimble marker\n", encoding="utf-8")
+    claude_md.write_text("hand-written, no rif marker\n", encoding="utf-8")
     actions = init(tmp_project, force=True)
     assert actions[0].action == "skipped-exists"
-    assert claude_md.read_text() == "hand-written, no cimble marker\n"
+    assert claude_md.read_text() == "hand-written, no rif marker\n"
 
 
 def test_dry_run_writes_nothing(tmp_project):

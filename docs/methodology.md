@@ -1,6 +1,6 @@
 # Methodology
 
-This is the full write-up behind `cimble`. The README has the short version; this is the "why"
+This is the full write-up behind `rif`. The README has the short version; this is the "why"
 and the edge cases.
 
 ## The splitting rule, in detail
@@ -39,10 +39,10 @@ carved out of `CLAUDE.md` directly — the type is "carved-out topic file," full
 **There's a whole-file backstop, too.** If `CLAUDE.md` (or any file under `memory/`) crosses
 ~120 lines even though no single section is individually over 40, that's still a signal — five
 35-line sections is a file worth revisiting even though the per-section rule never tripped.
-`cimble audit` flags this independently of the per-section check.
+`rif audit` flags this independently of the per-section check.
 
-**Choosing what to split is a project judgment.** `cimble init` scaffolds the file and
-backlink structure without moving text. [cimble split](split.md) moves a chosen section with
+**Choosing what to split is a project judgment.** `rif init` scaffolds the file and
+backlink structure without moving text. [rif split](split.md) moves a chosen section with
 preview, backup and guarded rollback. A read-only reviewer (human or model) can select
 independent sections from a trusted inventory. Bind choices to exact document revisions;
 move the original bytes, not a model paraphrase. Do not treat a review threshold, a missed
@@ -51,16 +51,16 @@ passes; don't create another level just to move the same entire body.
 
 ## Backlinks
 
-Every file `cimble` scaffolds under `memory/` starts with a fixed-format line:
+Every file `rif` scaffolds under `memory/` starts with a fixed-format line:
 
 ```
 ↑ <relative path to whatever produced this file>
 ```
 
-Exactly that format — no variation — because `cimble audit` parses it with a regex, not prose
+Exactly that format — no variation — because `rif audit` parses it with a regex, not prose
 sniffing. Rules:
 
-- The target must resolve to a file that exists. `cimble audit` flags a backlink whose target
+- The target must resolve to a file that exists. `rif audit` flags a backlink whose target
   doesn't resolve — this is the thing that would otherwise rot silently the first time a file
   gets renamed or moved.
 - Following backlinks upward must terminate at a `CLAUDE.md` within 10 hops. A longer chain, or
@@ -70,7 +70,7 @@ sniffing. Rules:
   at their true common ancestor (usually a dispatcher root's own memory, if that pattern applies)
   — not duplicated in both, which would desync the two copies over time.
 
-This is deliberately mechanical rather than semantic — `cimble audit` can tell you a backlink is
+This is deliberately mechanical rather than semantic — `rif audit` can tell you a backlink is
 missing or broken, but it can't tell you a *hook* has gone stale (see below). Different problem,
 different tool.
 
@@ -78,7 +78,7 @@ different tool.
 
 If a project sits under a dispatcher root (see below), the diary lives one level above the
 project, and exactly one line in the root `CLAUDE.md` states where: `Diary: diary/YYYY-MM.md` (or
-the Russian equivalent, `Дневник: ...`, if that's the working language — `cimble` doesn't enforce
+the Russian equivalent, `Дневник: ...`, if that's the working language — `rif` doesn't enforce
 a language, only that the line exists and is singular). No file below the root repeats it. A deep
 `memory/<topic>.md`, opened cold, finds the diary transitively: follow its own backlink to
 `memory/index.md`, that file's backlink to `CLAUDE.md`, and that file's backlink (if the project
@@ -91,7 +91,7 @@ is strictly a consequence of the dispatcher pattern, not a base requirement of t
 ## Hooks that stay useful
 
 A hook is the one line under `## Topics` (or in `memory/index.md`) that lets a reader decide
-"open this file or not" without opening it. Whether a hook is still good is semantic — `cimble`
+"open this file or not" without opening it. Whether a hook is still good is semantic — `rif`
 can't check it automatically — so the only real defense is holding new hooks to a visible
 standard when they're written:
 
@@ -174,7 +174,7 @@ above). `/project-a/CLAUDE.md` follows the normal splitting rule.
 Inside `memory/`, cross-references use `[[slug]]`, resolved against a `name:` field in each
 file's frontmatter (falling back to the filename stem if there's no frontmatter). Linking by
 slug instead of by relative path means a later split — which moves files into new subfolders —
-doesn't silently break every existing reference. `cimble audit` scans
+doesn't silently break every existing reference. `rif audit` scans
 `memory/**/*.md`, builds the slug index, and flags any `[[target]]` that doesn't resolve.
 
 This check is off by default (`--check-wikilinks`) — it's a hygiene tool, not a hard requirement,
@@ -193,22 +193,22 @@ need to rescan the whole project on every edit.
 `PostToolUse` can't block an edit that already landed, but exit code 2 feeds `stderr` back to
 Claude as an error it has to act on in the same turn — in practice as strong a nudge as a
 blocking `Stop` hook, just faster and scoped to the file that actually crossed the line. Soft
-mode (default) prints a `systemMessage` and exits 0; strict mode (`CIMBLE_STRICT=1`, or `strict =
-true` in `cimble.toml`) prints to `stderr` and exits 2.
+mode (default) prints a `systemMessage` and exits 0; strict mode (`RIF_STRICT=1`, or `strict =
+true` in `rif.toml`) prints to `stderr` and exits 2.
 
 Edits made outside `Edit`/`Write` (e.g. `cat >> CLAUDE.md` via `Bash`) don't trigger
-`PostToolUse` at all — for full coverage, pair the hook with `cimble check --strict` run as a
+`PostToolUse` at all — for full coverage, pair the hook with `rif check --strict` run as a
 `Stop` hook once per session, or in CI.
 
 ## What's deliberately out of scope for v1
 
 - Inferring relevance from size alone. An external reviewer can select sections; the hooks
   and audit never rewrite them.
-- Judging whether a hook is still accurate — semantic, not mechanical; `cimble audit` only
+- Judging whether a hook is still accurate — semantic, not mechanical; `rif audit` only
   verifies backlinks resolve, not that hooks describe their target correctly.
 - A worked, organically-grown deep-split example — every example in this repo is illustrative,
   built to show the shape, not a project that was actually observed crossing thresholds and
   splitting on its own.
-- Detecting the dispatcher-root pattern automatically to enforce the diary-anchor rule — `cimble
+- Detecting the dispatcher-root pattern automatically to enforce the diary-anchor rule — `rif
   check` doesn't try to guess whether a `CLAUDE.md` is a dispatcher root; the diary anchor is a
   convention to follow, not (yet) something the tool verifies.

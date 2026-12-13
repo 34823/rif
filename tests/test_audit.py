@@ -1,8 +1,8 @@
 import os
 import time
 
-from cimble.audit import audit_project, find_projects, render_markdown
-from cimble.cli import main
+from rif.audit import audit_project, find_projects, render_markdown
+from rif.cli import main
 
 
 def _write(path, text):
@@ -32,6 +32,19 @@ def test_audit_reports_stale_and_duplicate_lines(tmp_path):
 
 def test_clean_project_has_no_issues(tmp_path):
     _write(tmp_path / "CLAUDE.md", "# p\n")
+    assert audit_project(tmp_path).issue_count == 0
+
+
+def test_audit_prefers_rif_toml_without_merging_legacy_settings(tmp_path, monkeypatch):
+    monkeypatch.delenv("RIF_FILE_THRESHOLD", raising=False)
+    monkeypatch.delenv("RIF_SECTION_THRESHOLD", raising=False)
+    _write(tmp_path / "AGENTS.md", "## Topic\nfirst\nsecond\n")
+    _write(tmp_path / "cimble.toml", "[cimble]\nfile_threshold = 2\nsection_threshold = 1\n")
+    assert audit_project(tmp_path).issue_count == 2
+
+    _write(tmp_path / "rif.toml", "[rif]\nfile_threshold = 2\n")
+    assert audit_project(tmp_path).issue_count == 1
+    _write(tmp_path / "rif.toml", "")
     assert audit_project(tmp_path).issue_count == 0
 
 

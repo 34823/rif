@@ -1,7 +1,8 @@
-"""Threshold/path resolution: CLI flag > env var > cimble.toml > default."""
+"""Threshold/path resolution: CLI flag > env var > project TOML > default."""
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,11 +29,17 @@ class Config:
     instruction_chars: int | None = None
 
 
-def _load_toml(path: Path) -> dict:
-    if not path.is_file():
-        return {}
-    with path.open("rb") as f:
-        return tomllib.load(f).get("cimble", {})
+def load_toml(read_text: Callable[[str], str]) -> dict:
+    for table in ("rif", "cimble"):
+        try:
+            text = read_text(f"{table}.toml")
+        except FileNotFoundError:
+            continue
+        config = tomllib.loads(text).get(table, {})
+        if not isinstance(config, dict):
+            raise ValueError(f"invalid [{table}] configuration")
+        return config
+    return {}
 
 
 def _env_bool(value: str) -> bool:
@@ -40,7 +47,7 @@ def _env_bool(value: str) -> bool:
 
 
 def instruction_char_threshold() -> int | None:
-    value = os.environ.get("CIMBLE_INSTRUCTION_CHARS")
+    value = os.environ.get("RIF_INSTRUCTION_CHARS")
     if value is None:
         return None
     try:
@@ -48,7 +55,7 @@ def instruction_char_threshold() -> int | None:
     except ValueError:
         threshold = 0
     if threshold <= 0:
-        raise InstructionCharsError("CIMBLE_INSTRUCTION_CHARS must be a positive integer")
+        raise InstructionCharsError("RIF_INSTRUCTION_CHARS must be a positive integer")
     return threshold
 
 
@@ -61,26 +68,26 @@ def resolve_config(
     toml_data: dict | None = None,
 ) -> Config:
     if toml_data is None:
-        toml_data = _load_toml(Path(root) / "cimble.toml")
+        toml_data = load_toml(lambda name: (Path(root) / name).read_bytes().decode("utf-8"))
 
     if cli_file_threshold is not None:
         file_threshold = cli_file_threshold
-    elif "CIMBLE_FILE_THRESHOLD" in os.environ:
-        file_threshold = int(os.environ["CIMBLE_FILE_THRESHOLD"])
+    elif "RIF_FILE_THRESHOLD" in os.environ:
+        file_threshold = int(os.environ["RIF_FILE_THRESHOLD"])
     else:
         file_threshold = int(toml_data.get("file_threshold", DEFAULT_FILE_THRESHOLD))
 
     if cli_section_threshold is not None:
         section_threshold = cli_section_threshold
-    elif "CIMBLE_SECTION_THRESHOLD" in os.environ:
-        section_threshold = int(os.environ["CIMBLE_SECTION_THRESHOLD"])
+    elif "RIF_SECTION_THRESHOLD" in os.environ:
+        section_threshold = int(os.environ["RIF_SECTION_THRESHOLD"])
     else:
         section_threshold = int(toml_data.get("section_threshold", DEFAULT_SECTION_THRESHOLD))
 
     if cli_strict:
         strict = True
-    elif "CIMBLE_STRICT" in os.environ:
-        strict = _env_bool(os.environ["CIMBLE_STRICT"])
+    elif "RIF_STRICT" in os.environ:
+        strict = _env_bool(os.environ["RIF_STRICT"])
     else:
         strict = bool(toml_data.get("strict", False))
 
